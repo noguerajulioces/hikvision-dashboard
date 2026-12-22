@@ -19,7 +19,7 @@ class PayrollsController < ApplicationController
         render pdf: "tarjeta_de_horario",
                template: "payrolls/show",
                layout: "pdf",
-               disposition: "Portrait",
+               orientation: "Portrait",
                page_width: "216mm",
                page_height: "330mm",
                margin: {

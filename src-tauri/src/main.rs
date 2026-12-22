@@ -134,9 +134,14 @@ fn open_pdf(app: &AppHandle, url: Url) {
     std::thread::spawn(move || {
         let label = format!("pdf-{}", PDF.fetch_add(1, Ordering::SeqCst));
         log(&paths(&app), &format!("pdf {label} {url}"));
-        let h = app.clone();
+        let (h, g) = (app.clone(), app.clone());
         let r = WebviewWindowBuilder::new(&app, &label, WebviewUrl::External(url))
             .title("Multicarnes - PDF").inner_size(900.0, 1000.0)
+            // Un PDF que llega aca se bajo en vez de mostrarse: deja la ventana en blanco.
+            .on_download(move |_, ev| {
+                if let DownloadEvent::Requested { url, .. } = &ev { log(&paths(&g), &format!("descarga desde ventana pdf {url}")); }
+                true
+            })
             .on_page_load(move |w, p| log(&paths(&h), &format!("carga {} {:?} {}", w.label(), p.event(), p.url())))
             .build();
         if let Err(e) = r { log(&paths(&app), &format!("pdf error {e}")); }

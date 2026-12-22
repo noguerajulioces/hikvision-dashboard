@@ -3,7 +3,7 @@
     "targets": ["nsis"],
     "resources": { "../build/ruby/": "ruby/", "../build/app/": "app/" },
     "windows": {
-      "webviewInstallMode": { "type": "offlineInstaller", "silent": true },
+      "webviewInstallMode": { "type": "embedBootstrapper", "silent": true },
       "nsis": { "installMode": "currentUser", "languages": ["Spanish"] }
     }
   }

@@ -35,12 +35,26 @@ Write-Host '== 4. login, los dos PDF y cierre normal'
 Remove-Item $log
 $env:PROTO_JS = (Get-Content -Raw script\proto_drive.js).Replace('__PW__', $env:PROTO_PW)
 $env:PROTO_CLOSE = '75'
-Start-Process $exe; Esperar 'carga pdf-2 Finished' 70; Start-Sleep 3
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
-$b = [System.Windows.Forms.SystemInformation]::VirtualScreen
-$bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
-[System.Drawing.Graphics]::FromImage($bmp).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
-$bmp.Save("$ev\pantalla.png")
+function Foto($nombre) {
+  $b = [System.Windows.Forms.SystemInformation]::VirtualScreen
+  $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+  [System.Drawing.Graphics]::FromImage($bmp).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+  $bmp.Save("$ev\$nombre.png"); $bmp
+}
+Start-Process $exe
+for ($i = 1; $i -le 60; $i++) {
+  Start-Sleep 1; [void](Foto "cuadro-$($i.ToString('00'))")
+  if ((Test-Path $log) -and (Select-String -Path $log -SimpleMatch 'pdf pdf-2' -Quiet)) { break }
+}
+Esperar 'pdf pdf-2' 5; Start-Sleep 10
+$bmp = Foto 'pantalla'
+if (Select-String -Path $log -SimpleMatch 'descarga desde ventana pdf' -Quiet) { Fallar 'el PDF se descargo en vez de mostrarse' }
+# Texto oscuro dentro de la ventana del PDF, debajo de la barra del visor.
+$oscuros = 0
+for ($y = 110; $y -lt 700; $y += 2) { for ($x = 100; $x -lt 880; $x += 2) { if ($bmp.GetPixel($x, $y).GetBrightness() -lt 0.35) { $oscuros++ } } }
+Write-Host "pixeles oscuros en el PDF: $oscuros"
+if ($oscuros -lt 200) { Fallar 'la ventana del PDF esta en blanco' }
 Esperar 'servidor detenido' 60; Start-Sleep 2
 if (Get-Process multicarnes -ErrorAction SilentlyContinue) { Fallar 'la app sigue abierta' }
 if ((Rubies).Count) { Fallar 'quedo Ruby vivo tras el cierre normal' }
