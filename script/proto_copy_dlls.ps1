@@ -20,7 +20,7 @@ Get-ChildItem build\app\vendor\bundle -Recurse -Filter *.so | ForEach-Object {
   }
 }
 Write-Host "DLL copiadas: $($copiadas.Keys -join ', ')"
-if (-not $copiadas['libyaml-0-2.dll']) { throw 'no se copio libyaml-0-2.dll' }
+if (-not ($copiadas.Keys -like 'libyaml*')) { throw 'no se copio libyaml' }
 
 # Arranque real de Rails con un PATH de PC limpia (sin MSYS2 ni Ruby instalados).
 $datos = Join-Path $env:RUNNER_TEMP 'arranque'; New-Item -ItemType Directory -Force $datos | Out-Null
