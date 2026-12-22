@@ -77,11 +77,14 @@ Ana,'1234567,'0,2026-06-02,07:00:00,IN,1,5,75,,,3
 Ana,'1234567,'0,2026-06-02,17:00:00,OUT,1,5,75,,,4
 '@ | Set-Content $csv -Encoding ascii
   $copia = "$env:RUNNER_TEMP\Copia de Ñandú"; New-Item -ItemType Directory -Force $copia | Out-Null
-  $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--remote-debugging-port=9222'
+  # GitHub corre como administrador, y ahí WebView2 ignora WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS.
+  $politica = 'HKLM:\Software\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments'
+  New-Item $politica -Force | Out-Null
+  Set-ItemProperty $politica -Name 'multicarnes.exe' -Value '--remote-debugging-port=9222'
   Abrir
   & $node script\desktop\probar_ventana.mjs 9222 $csv $copia
   Verificar ($LASTEXITCODE -eq 0) 'falló el uso de la ventana'
-  Remove-Item env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS
+  Remove-ItemProperty $politica -Name 'multicarnes.exe'
   Start-Sleep 8
   $bmp = Foto 'pdf'
   Verificar (-not (Select-String -Path $log -SimpleMatch 'descarga ' -Quiet)) 'el PDF se descargó en vez de mostrarse'
@@ -91,7 +94,7 @@ Ana,'1234567,'0,2026-06-02,17:00:00,OUT,1,5,75,,,4
   Verificar ($oscuros -ge 200) 'la ventana del PDF está en blanco'
 
   Write-Host '== 4. Cerrar la ventana principal con los PDF abiertos'
-  $ventana = [Win.Ventana]::FindWindow($null, 'Multicarnes')
+  $ventana = [Win.Ventana]::FindWindow([NullString]::Value, 'Multicarnes')
   Verificar ($ventana -ne [IntPtr]::Zero) 'no se encontró la ventana principal'
   [void][Win.Ventana]::PostMessage($ventana, 0x0010, [IntPtr]::Zero, [IntPtr]::Zero) # WM_CLOSE
   Esperar 'servidor detenido' 20; SinProcesos 'cerrar la ventana'
@@ -115,6 +118,8 @@ Ana,'1234567,'0,2026-06-02,17:00:00,OUT,1,5,75,,,4
   Verificar (Test-Path "$datos\data\production.sqlite3") 'la desinstalación borró los datos'
   Write-Host 'TODO OK'
 } catch {
+  Write-Host "FALLÓ: $_"
+  Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'" | Where-Object { $_.CommandLine -like '*embedded-browser-webview=*' -and $_.CommandLine -notlike '*--type=*' } | ForEach-Object { Write-Host $_.CommandLine }
   [void](Foto 'falla')
   if (Test-Path $log) { Get-Content $log }
   if (Test-Path "$datos\logs\rails.log") { Get-Content "$datos\logs\rails.log" -Tail 40 }
