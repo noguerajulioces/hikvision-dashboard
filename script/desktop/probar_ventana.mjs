@@ -76,8 +76,9 @@ await escribir('[name="user[password]"]', "123456");
 await enviar('[name="user[password]"]');
 await hasta("pedir el cambio de clave", async () => /^\/users\/\d+\/edit$/.test(await ruta()));
 await escribir('[name="user[password]"]', claveNueva);
+await escribir('[name="user[password_confirmation]"]', claveNueva);
 await enviar('[name="user[password]"]');
-await hasta("aceptar la clave nueva", async () => !/^\/users\/\d+/.test(await ruta()) || (await dice("actualizado")));
+await hasta("aceptar la clave nueva", () => dice("Usuario actualizado"));
 await ir("/");
 listo("login y cambio de clave");
 
