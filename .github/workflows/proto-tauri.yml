@@ -153,6 +153,10 @@ jobs:
 
           Write-Host "AFTER   total=$(Size build)  ruby=$(Size build\ruby)  bundle=$(Size build\app\vendor\bundle)"
 
+      - name: Copy native DLLs and boot Rails with a clean PATH
+        shell: pwsh
+        run: script\proto_copy_dlls.ps1
+
       - name: Verify staged runtime (native gems load without msys64)
         shell: pwsh
         run: |

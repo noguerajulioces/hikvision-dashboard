@@ -16,6 +16,8 @@ if (-not $exe) { Fallar 'no se instalo multicarnes.exe' }
 $dir = Split-Path $exe
 Write-Host "instalado en $dir ($([int]((Get-Date)-$t).TotalSeconds) s)"
 
+# Como en la PC del cliente: sin Ruby ni MSYS2 en el PATH.
+$env:PATH = "$env:SystemRoot\System32;$env:SystemRoot;$env:SystemRoot\System32\WindowsPowerShell\v1.0"
 Write-Host '== 1. primer arranque, base nueva'
 Start-Process $exe; Esperar 'listo' 180; Get-Content $log | Write-Host
 Write-Host '== 2. cierre forzado: Windows debe matar a Ruby'
