@@ -2,7 +2,7 @@
 #
 # Rails 8 runs primary + Solid Cache/Queue/Cable on independent SQLite files.
 # In production the data directory is resolved at runtime from MULTICARNES_DATA_DIR
-# (set by the Windows launcher, e.g. %LOCALAPPDATA%\Multicarnes\data). In
+# (set by the desktop window, e.g. %LOCALAPPDATA%\MulticarnesDatos\data). In
 # development/test the files live under the project's storage/ folder.
 #
 default: &default
@@ -34,7 +34,7 @@ test:
   <<: *default
   database: storage/test.sqlite3
 
-# Production: a single offline Windows machine. The launcher exports
+# Production: a single offline Windows machine. The desktop window exports
 # MULTICARNES_DATA_DIR pointing at a writable, update-safe user folder.
 <% data_dir = ENV.fetch("MULTICARNES_DATA_DIR") { Rails.root.join("storage").to_s } %>
 production:
