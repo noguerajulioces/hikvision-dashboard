@@ -80,8 +80,8 @@
     
     <div>
       <p><strong>Nombre:</strong> <%= @payroll.employee.full_name %></p>
-      <p><strong>Nómina:</strong> <%= number_with_delimiter(@payroll.employee&.document_number&.to_i) %> | <strong>Ingreso:</strong> <%= @payroll.employee.hire_date.strftime("%d/%m/%Y") %></p>
-      <p><strong>Función:</strong> <%= @payroll.employee.group.name %></p>
+      <p><strong>Nómina:</strong> <%= number_with_delimiter(@payroll.employee&.document_number&.to_i) %> | <strong>Ingreso:</strong> <%= @payroll.employee.hire_date&.strftime("%d/%m/%Y") %></p>
+      <p><strong>Función:</strong> <%= @payroll.employee.group&.name %></p>
     </div>
 
     <table>
@@ -99,11 +99,15 @@
             <td><%= l(record.entry_time, format: "%A - %d/%m/%y") %></td>
             <td>
               <%= record.entry_time.strftime("%H:%M") %> 
-              <span style="font-size: 0.85em; color: #9CA3AF;">(<%= record.schedule.expected_entry_time.strftime("%H:%M") %>)</span>
+              <% if record.schedule %>
+                <span style="font-size: 0.85em; color: #9CA3AF;">(<%= record.schedule.expected_entry_time.strftime("%H:%M") %>)</span>
+              <% end %>
             </td>
             <td>
               <%= record.exit_time&.strftime("%H:%M") || "-" %> 
-              <span style="font-size: 0.85em; color: #9CA3AF;">(<%= record.schedule.expected_exit_time.strftime("%H:%M") %>)</span>
+              <% if record.schedule %>
+                <span style="font-size: 0.85em; color: #9CA3AF;">(<%= record.schedule.expected_exit_time.strftime("%H:%M") %>)</span>
+              <% end %>
             </td>
             <td>
               <% 
