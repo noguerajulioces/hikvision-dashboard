@@ -10,6 +10,14 @@
 # Original primary keys are preserved so foreign keys keep pointing at the right
 # rows.
 #
+# Values are still cast through the destination's column types, so they end up
+# stored exactly as Active Record writes them. SQLite compares them as text: a
+# Postgres time copied as "10:00:00" never equals the "2000-01-01 10:00:00" of a
+# re-imported punch, and the unique index would let the duplicate in.
+#
+# Everything happens in one transaction: if anything fails, the destination stays
+# as it was.
+#
 # Usage (run on the EC2, or through an SSH tunnel to the EC2 Postgres):
 #
 #   # 1. Create an EMPTY destination schema (no seeds!):
@@ -61,6 +69,16 @@ namespace :data do
     app_settings
   ].freeze
 
+  # The source may hold duplicate punches if it never ran the migration
+  # DedupeEventsAndAddUniqueIndex, and the unique index would reject them. Same
+  # rule as there: one row per punch, processed first, then the lowest id. Rows
+  # without s_job_no are left alone.
+  drop_duplicate_punches = lambda do |events|
+    events
+      .sort_by { |event| [ [ true, false, nil ].index(event["processed"]), event["id"] ] }
+      .uniq { |event| event["s_job_no"] ? event.values_at("date", "time", "s_job_no", "event_sub_code") : event["id"] }
+  end
+
   desc "Copy all data from SOURCE_DATABASE_URL (Postgres) into the local SQLite database"
   task migrate_to_sqlite: :environment do
     source_url = ENV["SOURCE_DATABASE_URL"]
@@ -86,52 +104,50 @@ namespace :data do
     # PRAGMA foreign_keys must be toggled outside any transaction to take effect.
     dest.execute("PRAGMA foreign_keys = OFF")
 
-    if existing.positive?
-      MIGRATION_TABLES.reverse_each { |t| dest.execute("DELETE FROM #{dest.quote_table_name(t)}") }
-      puts "Wiped destination (FORCE=1)."
-    end
-
-    totals = {}
-    MIGRATION_TABLES.each do |table|
-      rows = source.select_all("SELECT * FROM #{source.quote_table_name(table)}").to_a
-      if rows.empty?
-        totals[table] = [ 0, 0 ]
-        puts format("  %-20s source=%-7d dest=%-7d", table, 0, 0)
-        next
+    dest.transaction do
+      if existing.positive?
+        MIGRATION_TABLES.reverse_each { |t| dest.execute("DELETE FROM #{dest.quote_table_name(t)}") }
+        puts "Wiped destination (FORCE=1)."
       end
 
-      columns = rows.first.keys
-      quoted_columns = columns.map { |c| dest.quote_column_name(c) }.join(", ")
+      mismatches = []
+      total = 0
+      MIGRATION_TABLES.each do |table|
+        types = dest.columns(table).to_h { |column| [ column.name, dest.lookup_cast_type_from_column(column) ] }
+        source_rows = source.select_all("SELECT * FROM #{source.quote_table_name(table)}").map do |row|
+          row.to_h { |column, value| [ column, types.fetch(column).cast(value) ] }
+        end
+        rows = table == "events" ? drop_duplicate_punches.call(source_rows) : source_rows
+        dropped = source_rows.size - rows.size
 
-      rows.each_slice(500) do |slice|
-        tuples = slice.map do |row|
-          "(" + columns.map { |c| dest.quote(row[c]) }.join(", ") + ")"
-        end.join(", ")
-        dest.execute("INSERT INTO #{dest.quote_table_name(table)} (#{quoted_columns}) VALUES #{tuples}")
+        rows.each_slice(500) do |slice|
+          columns = slice.first.keys
+          tuples = slice.map do |row|
+            "(" + columns.map { |c| dest.quote(types[c].serialize(row[c])) }.join(", ") + ")"
+          end.join(", ")
+          dest.execute("INSERT INTO #{dest.quote_table_name(table)} (#{columns.map { |c| dest.quote_column_name(c) }.join(", ")}) VALUES #{tuples}")
+        end
+
+        dest_count = dest.select_value("SELECT COUNT(*) FROM #{dest.quote_table_name(table)}").to_i
+        total += dest_count
+        ok = source_rows.size - dropped == dest_count
+        mismatches << table unless ok
+        puts format("  %-20s source=%-7d dropped=%-5d dest=%-7d %s", table, source_rows.size, dropped, dest_count, ok ? "OK" : "MISMATCH!")
       end
 
-      dest_count = dest.select_value("SELECT COUNT(*) FROM #{dest.quote_table_name(table)}").to_i
-      totals[table] = [ rows.size, dest_count ]
-      puts format("  %-20s source=%-7d dest=%-7d %s", table, rows.size, dest_count, rows.size == dest_count ? "OK" : "MISMATCH!")
-    end
-
-    # Re-enable and verify referential integrity.
-    dest.execute("PRAGMA foreign_keys = ON")
-    violations = dest.select_all("PRAGMA foreign_key_check").to_a
-    puts "-" * 72
-    if violations.any?
-      puts "FOREIGN KEY VIOLATIONS: #{violations.size}"
-      violations.first(20).each { |v| puts "  #{v.inspect}" }
-    else
+      violations = dest.select_all("PRAGMA foreign_key_check").to_a
+      puts "-" * 72
+      if violations.any?
+        violations.first(20).each { |v| puts "  #{v.inspect}" }
+        abort "FOREIGN KEY VIOLATIONS: #{violations.size}. Nothing was copied."
+      end
       puts "Foreign key check: OK"
+
+      abort "Row-count mismatches in: #{mismatches.join(', ')}. Nothing was copied." if mismatches.any?
+      puts "All #{MIGRATION_TABLES.size} tables copied. Total rows: #{total}"
     end
 
-    mismatches = totals.select { |_t, (s, d)| s != d }
-    if mismatches.any?
-      abort "Row-count mismatches in: #{mismatches.keys.join(', ')}"
-    else
-      puts "All #{MIGRATION_TABLES.size} tables copied. Total rows: #{totals.values.sum { |(_s, d)| d }}"
-    end
+    dest.execute("PRAGMA foreign_keys = ON")
   ensure
     MulticarnesMigrationSource.remove_connection if MulticarnesMigrationSource.connected?
   end
