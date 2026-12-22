@@ -74,6 +74,33 @@
           </div>
         </div>
       </div>
+
+      <div class="bg-gray-50 p-6 rounded-md shadow-sm border border-gray-200 md:col-span-2 mt-4">
+        <h2 class="text-lg font-semibold text-gray-700 mb-6 border-b border-gray-200 pb-3">Copia de Seguridad Externa</h2>
+
+        <%= label_tag "settings[external_backup_dir]", "Carpeta de copia externa", class: "block font-medium text-gray-700 mb-2 text-sm" %>
+        <%= text_field_tag "settings[external_backup_dir]", @settings[:external_backup_dir], placeholder: "E:\\Multicarnes", class: "w-full rounded-md border-2 border-gray-300 px-4 py-2 focus:ring-indigo-500 focus:border-indigo-500 bg-white shadow-sm text-sm" %>
+        <% if @external_backup_problem %>
+          <p id="external_backup_problem" class="mt-2 text-sm text-red-600">No se puede usar esta carpeta: <%= @external_backup_problem %>.</p>
+        <% end %>
+        <p class="mt-2 text-sm text-gray-500">
+          Elegí un pendrive o una carpeta de Google Drive u OneDrive. Cada vez que abrís el programa se guarda ahí una copia de todos los datos, por si se rompe el disco de esta computadora. Dejala vacía para no usarla.
+        </p>
+
+        <% if @settings[:external_backup_dir].present? && !@external_backup_problem %>
+          <% last = ExternalBackup.last %>
+          <p id="external_backup_status" class="mt-4 text-sm font-medium <%= last&.error ? "text-red-600" : "text-gray-700" %>">
+            <% if last.nil? %>
+              Todavía no se hizo ninguna copia en esta carpeta. La primera se hace la próxima vez que abras el programa.
+            <% elsif last.error %>
+              La última copia externa falló el <%= last.failed_at.strftime("%d/%m/%Y %H:%M") %>: <%= last.error %>.
+              <%= last.copied_at ? "La última copia correcta es del #{last.copied_at.strftime("%d/%m/%Y %H:%M")}." : "Todavía no hay ninguna copia correcta." %>
+            <% else %>
+              Última copia externa: <%= last.copied_at.strftime("%d/%m/%Y %H:%M") %>
+            <% end %>
+          </p>
+        <% end %>
+      </div>
     </div>
 
     <div class="mt-10 flex justify-end gap-6">
