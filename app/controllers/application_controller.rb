@@ -1,6 +1,4 @@
 class ApplicationController < ActionController::Base
-  DEFAULT_PASSWORD = "123456".freeze
-
   before_action :authenticate_user!
   before_action :require_password_change, unless: :devise_controller?
   # Only allow modern browsers supporting webp images, web push, badges, import maps, CSS nesting, and CSS :has.
@@ -21,7 +19,7 @@ class ApplicationController < ActionController::Base
     salt, result = session[:default_password_check]
     return result if salt == current_user.authenticatable_salt
 
-    current_user.valid_password?(DEFAULT_PASSWORD).tap do |default|
+    current_user.valid_password?(User::DEFAULT_PASSWORD).tap do |default|
       session[:default_password_check] = [ current_user.authenticatable_salt, default ]
     end
   end

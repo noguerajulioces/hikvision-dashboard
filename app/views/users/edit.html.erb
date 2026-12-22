@@ -2,8 +2,13 @@
   <div class="grid grid-cols-1 gap-x-8 gap-y-8 pt-10 md:grid-cols-3">
 
     <div class="px-4 sm:px-0 col-span-3">
-      <h2 class="text-base/7 font-semibold text-gray-900">Editar usuario</h2>
-      <p class="mt-1 text-sm/6 text-gray-600">Este usuario se creará con los datos proporcionados.</p>
+      <% if @must_change_password %>
+        <h2 class="text-base/7 font-semibold text-gray-900">Cambiá tu contraseña para empezar</h2>
+        <p class="mt-1 text-sm/6 text-gray-600">Estás usando la contraseña predeterminada. Elegí una nueva y tocá Guardar. Hasta entonces no se puede entrar al resto de la app.</p>
+      <% else %>
+        <h2 class="text-base/7 font-semibold text-gray-900">Editar usuario</h2>
+        <p class="mt-1 text-sm/6 text-gray-600">Modificá los datos del usuario.</p>
+      <% end %>
     </div>
 
     <%= render "form" %>

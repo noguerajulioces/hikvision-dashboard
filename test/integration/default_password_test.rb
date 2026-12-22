@@ -13,11 +13,7 @@ class DefaultPasswordTest < ActionDispatch::IntegrationTest
     get payrolls_url
     assert_redirected_to edit_user_path(@user)
     get edit_user_url(@user)
-    assert_response :success
-
-    change_password "123456"
-    get payrolls_url
-    assert_redirected_to edit_user_path(@user)
+    assert_select "h2", "Cambiá tu contraseña para empezar"
 
     change_password "clave-nueva"
     get payrolls_url
@@ -27,6 +23,25 @@ class DefaultPasswordTest < ActionDispatch::IntegrationTest
     log_in "clave-nueva"
     get payrolls_url
     assert_response :success
+  end
+
+  test "the forced change explains why a password is rejected" do
+    log_in "123456"
+
+    {
+      [ "123456", "123456" ] => "Elegí una contraseña distinta de la predeterminada.",
+      [ "", "" ] => "La contraseña no puede quedar en blanco.",
+      [ "corta", "corta" ] => "La contraseña debe tener al menos 6 caracteres.",
+      [ "clave-nueva", "clave-otra" ] => "La confirmación no coincide con la contraseña."
+    }.each do |(password, confirmation), message|
+      patch user_url(@user), params: { user: { password: password, password_confirmation: confirmation } }
+      assert_response :unprocessable_entity
+      assert_select "li", message
+      assert_select "h2", "Cambiá tu contraseña para empezar"
+    end
+
+    get payrolls_url
+    assert_redirected_to edit_user_path(@user)
   end
 
   test "a session restored by the remember-me cookie is checked too" do

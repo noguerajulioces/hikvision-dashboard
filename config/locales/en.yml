@@ -33,6 +33,19 @@ en:
       user: "Usuario"
       attendance_record: "Registro de Asistencia"
       schedule: "Horario"
+    attributes:
+      user:
+        password: "La contraseña"
+        password_confirmation: "La confirmación"
+    errors:
+      models:
+        user:
+          attributes:
+            password:
+              blank: "no puede quedar en blanco."
+              too_short: "debe tener al menos %{count} caracteres."
+            password_confirmation:
+              confirmation: "no coincide con la contraseña."
   date:
     formats:
       default: "%d-%m-%Y"
