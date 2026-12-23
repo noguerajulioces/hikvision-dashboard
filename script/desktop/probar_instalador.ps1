@@ -85,13 +85,18 @@ Ana,'1234567,'0,2026-06-02,17:00:00,OUT,1,5,75,,,4
   & $node script\desktop\probar_ventana.mjs 9222 $csv $copia
   Verificar ($LASTEXITCODE -eq 0) 'falló el uso de la ventana'
   Remove-ItemProperty $politica -Name 'multicarnes.exe'
-  Start-Sleep 8
-  $bmp = Foto 'pdf'
+  # El visor puede tardar en una máquina cargada: se espera a que aparezca el texto.
+  $t = Get-Date
+  do {
+    Start-Sleep 2
+    $bmp = Foto 'pdf'
+    $oscuros = 0
+    for ($y = 110; $y -lt 700; $y += 4) { for ($x = 100; $x -lt 880; $x += 2) { if ($bmp.GetPixel($x, $y).GetBrightness() -lt 0.35) { $oscuros++ } } }
+    $segundos = [int]((Get-Date) - $t).TotalSeconds
+  } while ($oscuros -lt 100 -and $segundos -lt 60)
+  Write-Host "texto visible en el PDF: $oscuros puntos a los $segundos s"
   Verificar (-not (Select-String -Path $log -SimpleMatch 'descarga ' -Quiet)) 'el PDF se descargó en vez de mostrarse'
-  $oscuros = 0
-  for ($y = 110; $y -lt 700; $y += 2) { for ($x = 100; $x -lt 880; $x += 2) { if ($bmp.GetPixel($x, $y).GetBrightness() -lt 0.35) { $oscuros++ } } }
-  Write-Host "texto visible en el PDF: $oscuros puntos"
-  Verificar ($oscuros -ge 200) 'la ventana del PDF está en blanco'
+  Verificar ($oscuros -ge 100) 'la ventana del PDF está en blanco'
 
   Write-Host '== 4. Cerrar la ventana principal con los PDF abiertos'
   $ventana = [Win.Ventana]::FindWindow([NullString]::Value, 'Multicarnes')
