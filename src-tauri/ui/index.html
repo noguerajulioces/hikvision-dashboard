@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8">
+    <title>Multicarnes</title>
+    <style>
+      body { margin: 0; height: 100vh; display: grid; place-items: center; font: 16px "Segoe UI", system-ui, sans-serif; background: #f9fafb; color: #111827; text-align: center; }
+      img { display: block; width: 96px; height: 96px; margin: 0 auto 24px; }
+      p { max-width: 34em; margin: 8px auto 0; color: #6b7280; font-size: 14px; white-space: pre-wrap; }
+      .spinner { width: 24px; height: 24px; margin: 24px auto 0; border: 3px solid #e5e7eb; border-top-color: #e30613; border-radius: 50%; animation: girar 1s linear infinite; }
+      .error .spinner { display: none; }
+      @keyframes girar { to { transform: rotate(1turn); } }
+    </style>
+  </head>
+  <body>
+    <main role="status">
+      <img src="logo.png" alt="">
+      <strong id="titulo">Abriendo Multicarnes…</strong>
+      <p id="detalle">La primera vez puede tardar un poco.</p>
+      <div class="spinner"></div>
+    </main>
+    <script>
+      window.mostrarError = (mensaje) => {
+        document.body.className = "error";
+        document.getElementById("titulo").textContent = "No se pudo abrir Multicarnes";
+        document.getElementById("detalle").textContent = mensaje;
+      };
+    </script>
+  </body>
+</html>

@@ -20,6 +20,9 @@
 #  index_users_on_reset_password_token  (reset_password_token) UNIQUE
 #
 class User < ApplicationRecord
+  # La clave con la que el seed crea el admin. Es pública, así que nadie puede quedarse con ella.
+  DEFAULT_PASSWORD = "123456".freeze
+
   rolify
 
   # Include default devise modules. Others available are:
@@ -29,6 +32,7 @@ class User < ApplicationRecord
 
   validate :must_have_at_least_one_role
   validate :cannot_deactivate_last_active_user, on: :update
+  validate :password_is_not_the_default, on: :update
 
   def active_for_authentication?
     super && active?
@@ -40,6 +44,10 @@ class User < ApplicationRecord
     if roles.blank?
       errors.add(:roles, "debe tener al menos un rol asignado.")
     end
+  end
+
+  def password_is_not_the_default
+    errors.add(:base, "Elegí una contraseña distinta de la predeterminada.") if password == DEFAULT_PASSWORD
   end
 
   def cannot_deactivate_last_active_user

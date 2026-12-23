@@ -36,3 +36,9 @@
 /app/assets/builds/*
 !/app/assets/builds/.keep
 .byebug_history
+
+# Desktop build output.
+/build/
+
+# Client data copied from the server (script/migrate_from_ec2.sh). Never commit it.
+/tmp_migrate/

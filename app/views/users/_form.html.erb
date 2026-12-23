@@ -47,7 +47,7 @@
       <div class="col-span-full" data-controller="password-visibility">
         <%= f.label :password, "Contraseña", class: "block text-sm/6 font-medium text-gray-900" %>
         <div class="mt-2 relative">
-          <%= f.password_field :password, 
+          <%= f.password_field :password, autocomplete: "new-password", autofocus: @must_change_password, required: @must_change_password,
               class: "block w-full rounded-md bg-white px-3 py-1.5 text-base text-gray-900 outline outline-1 -outline-offset-1 outline-gray-300 placeholder:text-gray-400 focus:outline focus:outline-2 focus:-outline-offset-2 focus:outline-indigo-600 sm:text-sm/6",
               data: {
                 password_visibility_target: "input"
@@ -73,12 +73,17 @@
             </svg>
           </button>
         </div>
+        <% if @must_change_password %>
+          <p class="mt-2 text-sm text-gray-500">Al menos 6 caracteres, distinta de la predeterminada.</p>
+        <% elsif @user.persisted? %>
+          <p class="mt-2 text-sm text-gray-500">Dejala en blanco para no cambiarla.</p>
+        <% end %>
       </div>
 
       <div class="col-span-full" data-controller="password-visibility">
         <%= f.label :password_confirmation, "Confirmar contraseña", class: "block text-sm/6 font-medium text-gray-900" %>
         <div class="mt-2 relative">
-          <%= f.password_field :password_confirmation,
+          <%= f.password_field :password_confirmation, autocomplete: "new-password", required: @must_change_password,
               class: "block w-full rounded-md bg-white px-3 py-1.5 text-base text-gray-900 outline outline-1 -outline-offset-1 outline-gray-300 placeholder:text-gray-400 focus:outline focus:outline-2 focus:-outline-offset-2 focus:outline-indigo-600 sm:text-sm/6",
               data: {
                 password_visibility_target: "input"

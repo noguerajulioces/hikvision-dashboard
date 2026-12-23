@@ -7,7 +7,7 @@
 WickedPdf.configure do |config|
   # Path to the wkhtmltopdf executable: This will work on macOS with Homebrew or on Ubuntu
   config.exe_path = (
-    # Desktop build: the launcher points WKHTMLTOPDF_PATH at the wkhtmltopdf.exe
+    # Desktop build: the desktop window points WKHTMLTOPDF_PATH at the wkhtmltopdf.exe
     # bundled inside the app, so no system-wide install is required.
     if ENV["WKHTMLTOPDF_PATH"].present? && File.exist?(ENV["WKHTMLTOPDF_PATH"])
       ENV["WKHTMLTOPDF_PATH"]

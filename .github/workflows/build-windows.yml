@@ -1,7 +1,8 @@
 name: Build Windows Desktop Installer
 
-# Builds the self-contained Windows .exe installer (Ruby + app + wkhtmltopdf +
-# SQLite) on a Windows runner. Trigger manually, or push a tag like v1.0.0.
+# Builds the self-contained Windows installer (Tauri window + Ruby + app + wkhtmltopdf
+# + SQLite), installs it on the runner and tests the installed app before publishing it.
+# Trigger manually, or push a tag like v1.0.0.
 on:
   workflow_dispatch:
     inputs:
@@ -9,6 +10,10 @@ on:
         description: "App version (e.g. 1.0.0)"
         required: false
         default: "1.0.0"
+      datos:
+        description: "Draft release holding production.sqlite3 (script/desktop/armar_instalador_cliente.sh fills it in)"
+        required: false
+        default: ""
   push:
     # Only build on an explicit release tag. Day-to-day builds are manual
     # (Actions tab -> Run workflow), so the build never runs on its own.
@@ -21,6 +26,7 @@ permissions:
 jobs:
   build:
     runs-on: windows-latest
+    timeout-minutes: 45
 
     steps:
       - name: Checkout
@@ -67,38 +73,25 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          New-Item -ItemType Directory -Force -Path build\app, build\ruby, build\launcher, build\seed | Out-Null
+          New-Item -ItemType Directory -Force -Path build\app, build\ruby | Out-Null
 
           # 1) Rails app (with vendor\bundle + public\assets), excluding VCS/CI/dev artifacts.
-          robocopy . build\app /E `
-            /XD ".git" ".github" "build" "installer" "launcher" "tmp" "log" "node_modules" `
-            /XF "*.sqlite3" /NFL /NDL /NJH /NJS /NP
+          #    Full paths: a bare name would also drop folders with that name inside the gems.
+          $skip = '.git', '.github', 'build', 'script', 'src-tauri', 'test', 'tmp', 'log', 'node_modules' |
+            ForEach-Object { "$PWD\$_" }
+          robocopy . build\app /E /XD $skip /XF "*.sqlite3" /NFL /NDL /NJH /NJS /NP
           if ($LASTEXITCODE -ge 8) { throw "robocopy app failed ($LASTEXITCODE)" }
           $global:LASTEXITCODE = 0
 
           # 2) Portable Ruby runtime (RubyInstaller is relocatable). Exclude the
           #    bundled MSYS2/MinGW toolchain (msys64) - it is only needed to COMPILE
-          #    native gems, not to run them. The mingw runtime DLLs the compiled
-          #    extensions need live in ruby\bin\ruby_builtin_dlls, not in msys64.
+          #    native gems. The few DLLs the compiled extensions need at runtime are
+          #    copied below by script\desktop\copiar_dlls.ps1.
           $prefix = (& ruby -e "print RbConfig::CONFIG['prefix']")
           Write-Host "Ruby prefix: $prefix"
           robocopy "$prefix" build\ruby /E /XD msys64 /NFL /NDL /NJH /NJS /NP
           if ($LASTEXITCODE -ge 8) { throw "robocopy ruby failed ($LASTEXITCODE)" }
           $global:LASTEXITCODE = 0
-
-          # 3) Launcher scripts.
-          Copy-Item launcher\* build\launcher\ -Recurse -Force
-
-          # 4) Application icon: use a committed one if present, else derive a
-          #    placeholder from ruby.exe so the installer always has an icon.
-          if (Test-Path installer\Multicarnes.ico) {
-            Copy-Item installer\Multicarnes.ico build\Multicarnes.ico -Force
-          } else {
-            Add-Type -AssemblyName System.Drawing
-            $ico = [System.Drawing.Icon]::ExtractAssociatedIcon("$prefix\bin\ruby.exe")
-            $fs = [System.IO.File]::Create("$PWD\build\Multicarnes.ico")
-            $ico.Save($fs); $fs.Dispose()
-          }
 
       - name: Bundle wkhtmltopdf (Windows binary, for PDF generation)
         shell: pwsh
@@ -151,45 +144,63 @@ jobs:
             if (Test-Path $p) { Remove-Item $p -Recurse -Force -ErrorAction SilentlyContinue }
           }
 
-          # 3) App dirs not needed in production.
-          foreach ($p in 'build\app\test', 'build\app\.git', 'build\app\tmp', 'build\app\log') {
-            if (Test-Path $p) { Remove-Item $p -Recurse -Force -ErrorAction SilentlyContinue }
-          }
-
-          # 4) Gem doc dirs and leftover native-build intermediates.
+          # 3) Gem doc dirs and leftover native-build intermediates.
           Get-ChildItem build\app\vendor\bundle -Recurse -Directory -Filter doc -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
           Get-ChildItem build -Recurse -Include *.o, *.obj -File -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
 
           Write-Host "AFTER   total=$(Size build)  ruby=$(Size build\ruby)  bundle=$(Size build\app\vendor\bundle)"
 
-      - name: Verify staged runtime (native gems load without msys64)
+      - name: Copy native DLLs and boot Rails with a clean PATH
+        shell: pwsh
+        run: script\desktop\copiar_dlls.ps1
+
+      - name: Build installer
         shell: pwsh
         run: |
-          $env:BUNDLE_GEMFILE = "$PWD\build\app\Gemfile"
-          $ruby = "$PWD\build\ruby\bin\ruby.exe"
-          & $ruby -C build\app -e "require 'bundler/setup'; require 'sqlite3'; require 'puma'; puts 'native gems OK: sqlite3=' + SQLite3::VERSION + ' puma=' + Puma::Const::VERSION"
-          if ($LASTEXITCODE -ne 0) { throw "Staged runtime failed to load native gems ($LASTEXITCODE)" }
+          '{"version":"${{ steps.ver.outputs.version }}"}' | Out-File version.json -Encoding ascii
+          npx -y @tauri-apps/cli@2.13.1 build --ci --config version.json
+          if ($LASTEXITCODE -ne 0) { throw "tauri build failed ($LASTEXITCODE)" }
+          Copy-Item src-tauri\target\release\bundle\nsis\*-setup.exe MulticarnesSetup.exe
+          Write-Host ("Installer: {0:N0} MB" -f ((Get-Item MulticarnesSetup.exe).Length / 1MB))
 
-      - name: Install Inno Setup
+      - name: Install and test the installed app
         shell: pwsh
-        run: choco install innosetup --no-progress -y
+        run: script\desktop\probar_instalador.ps1
 
-      - name: Compile installer
-        shell: pwsh
-        run: |
-          $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
-          & $iscc "/DBuildDir=$PWD\build" "/DMyAppVersion=${{ steps.ver.outputs.version }}" installer\installer.iss
-          if ($LASTEXITCODE -ne 0) { throw "ISCC failed ($LASTEXITCODE)" }
+      - name: Upload test evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: evidencia
+          path: evidencia/
 
       - name: Upload installer artifact
         uses: actions/upload-artifact@v4
         with:
           name: MulticarnesSetup-${{ steps.ver.outputs.version }}
-          path: installer/Output/MulticarnesSetup.exe
+          path: MulticarnesSetup.exe
           if-no-files-found: error
+
+      # The client's data goes from the draft release into the installer and back. It never
+      # becomes an artifact: on a public repo anyone signed in to GitHub can download those.
+      - name: Build the client installer with its data
+        if: inputs.datos != ''
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE: ${{ inputs.datos }}
+        run: |
+          $dir = "$env:RUNNER_TEMP\datos-cliente"
+          gh release download $env:RELEASE --pattern production.sqlite3 --dir $dir
+          if ($LASTEXITCODE -ne 0) { throw "could not download the data from $env:RELEASE" }
+          script\desktop\compilar_instalador_cliente.ps1 "$dir\production.sqlite3" "$PWD\MulticarnesSetup-cliente.exe"
+          gh release upload $env:RELEASE MulticarnesSetup-cliente.exe --clobber
+          if ($LASTEXITCODE -ne 0) { throw "could not upload the client installer" }
+          gh release delete-asset $env:RELEASE production.sqlite3 --yes
+          if ($LASTEXITCODE -ne 0) { throw "production.sqlite3 is still in $env:RELEASE" }
 
       - name: Attach installer to GitHub Release (on tag)
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: installer/Output/MulticarnesSetup.exe
+          files: MulticarnesSetup.exe

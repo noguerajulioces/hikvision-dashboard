@@ -43,7 +43,7 @@ Rails.application.configure do
 
   # Desktop deployment runs headless (no console) and is installed in a possibly
   # read-only folder, so log to a writable file under the user's data dir
-  # (sibling "logs" folder, e.g. %LOCALAPPDATA%\Multicarnes\logs). Falls back to
+  # (sibling "logs" folder, e.g. %LOCALAPPDATA%\MulticarnesDatos\logs). Falls back to
   # STDOUT when MULTICARNES_DATA_DIR isn't set (e.g. a plain server run).
   if (data_dir = ENV["MULTICARNES_DATA_DIR"]).present?
     log_dir = File.expand_path("../logs", data_dir)

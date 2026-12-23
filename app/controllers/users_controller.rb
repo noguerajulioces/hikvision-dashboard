@@ -1,5 +1,7 @@
 class UsersController < ApplicationController
+  skip_before_action :require_password_change, only: [ :edit, :update ]
   before_action :set_user, only: [ :edit, :update, :destroy, :toggle_active ]
+  before_action :set_must_change_password, only: [ :edit, :update ]
 
   def index
     @users = User.paginate(page: params[:page])
@@ -23,7 +25,15 @@ class UsersController < ApplicationController
   end
 
   def update
-    if @user.update(user_params)
+    attributes = user_params
+    # Dejar la contraseña en blanco significa "no cambiarla", salvo que el cambio sea obligatorio.
+    if attributes[:password].blank? && !@must_change_password
+      attributes = attributes.except(:password, :password_confirmation)
+    end
+
+    if @user.update(attributes)
+      # Devise cierra la sesión al cambiar la contraseña propia; mantenerla abierta.
+      bypass_sign_in(@user) if @user == current_user
       redirect_to users_path, notice: "Usuario actualizado exitosamente."
     else
       render :edit, status: :unprocessable_entity
@@ -56,11 +66,11 @@ class UsersController < ApplicationController
     @user = User.find(params[:id])
   end
 
+  def set_must_change_password
+    @must_change_password = @user == current_user && default_password?
+  end
+
   def user_params
-    if action_name == "update"
-      params.require(:user).permit(:email, :name, :phone, :active, :role_ids)
-    else
-      params.require(:user).permit(:email, :name, :password, :password_confirmation, :phone, :active, :role_ids)
-    end
+    params.require(:user).permit(:email, :name, :password, :password_confirmation, :phone, :active, :role_ids)
   end
 end
