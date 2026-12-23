@@ -10,6 +10,10 @@ on:
         description: "App version (e.g. 1.0.0)"
         required: false
         default: "1.0.0"
+      datos:
+        description: "Draft release holding production.sqlite3 (script/desktop/armar_instalador_cliente.sh fills it in)"
+        required: false
+        default: ""
   push:
     # Only build on an explicit release tag. Day-to-day builds are manual
     # (Actions tab -> Run workflow), so the build never runs on its own.
@@ -176,6 +180,25 @@ jobs:
           name: MulticarnesSetup-${{ steps.ver.outputs.version }}
           path: MulticarnesSetup.exe
           if-no-files-found: error
+
+      # The client's data goes from the draft release into the installer and back. It never
+      # becomes an artifact: on a public repo anyone signed in to GitHub can download those.
+      - name: Build the client installer with its data
+        if: inputs.datos != ''
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE: ${{ inputs.datos }}
+        run: |
+          $dir = "$env:RUNNER_TEMP\datos-cliente"
+          gh release download $env:RELEASE --pattern production.sqlite3 --dir $dir
+          if ($LASTEXITCODE -ne 0) { throw "could not download the data from $env:RELEASE" }
+          & "$env:LOCALAPPDATA\tauri\NSIS\makensis.exe" -V2 -INPUTCHARSET UTF8 "-DSETUP=$PWD\MulticarnesSetup.exe" "-DBASE=$dir\production.sqlite3" "-DSALIDA=$PWD\MulticarnesSetup-cliente.exe" script\desktop\instalador_cliente.nsi
+          if ($LASTEXITCODE -ne 0) { throw "makensis failed ($LASTEXITCODE)" }
+          gh release upload $env:RELEASE MulticarnesSetup-cliente.exe --clobber
+          if ($LASTEXITCODE -ne 0) { throw "could not upload the client installer" }
+          gh release delete-asset $env:RELEASE production.sqlite3 --yes
+          if ($LASTEXITCODE -ne 0) { throw "production.sqlite3 is still in $env:RELEASE" }
 
       - name: Attach installer to GitHub Release (on tag)
         if: startsWith(github.ref, 'refs/tags/v')

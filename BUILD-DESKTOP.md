@@ -24,7 +24,7 @@ El workflow arma el instalador, lo instala en una Windows de GitHub y prueba la 
 instalada (`script/desktop/probar_instalador.ps1`). Si algo falla, no lo publica. Queda en
 los artefactos como `MulticarnesSetup-<versión>`.
 
-El repo es público. **No agregues la base del cliente al instalador ni a los artefactos.**
+El repo es público. **No subas la base del cliente en un commit ni en los artefactos.**
 
 ## Instalar
 
@@ -46,6 +46,27 @@ script/migrate_from_ec2.sh usuario@ip-del-servidor llave.pem
 El script guarda un respaldo completo de Postgres y genera
 `tmp_migrate/data/production.sqlite3`. Verifica las cantidades por tabla y las claves
 foráneas. Si algo no coincide, falla.
+
+### Un solo instalador con los datos adentro
+
+Es la opción para que el cliente lo instale solo. Con la base ya descargada:
+
+```bash
+script/desktop/armar_instalador_cliente.sh 1.0.2
+```
+
+Sube la base a un release en **borrador** y corre el workflow, que deja ahí
+`MulticarnesSetup-cliente.exe` y borra la base suelta. El cliente lo abre, espera y la app
+queda abierta con sus datos. Si la PC ya tenía datos de Multicarnes, los conserva.
+
+- El borrador solo lo ve quien puede escribir en el repo. Para entregarlo, descargá el `.exe`
+  y mandalo por un medio privado. Si publicás el release con el repo público, cualquiera
+  puede bajarlo, y pasarlo después a privado no recupera las copias.
+- Los datos son los del día en que se descargó la base. Desde ese momento el cliente no
+  tiene que cargar nada más en el servidor.
+- Para una actualización posterior alcanza con `MulticarnesSetup.exe`, sin datos.
+
+### A mano
 
 En la PC del cliente:
 

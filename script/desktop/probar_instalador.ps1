@@ -116,6 +116,25 @@ Ana,'1234567,'0,2026-06-02,17:00:00,OUT,1,5,75,,,4
   for ($i = 0; $i -lt 30 -and (Test-Path $dir); $i++) { Start-Sleep 1 }
   Verificar (-not (Test-Path $dir)) "la desinstalación dejó archivos: $((Get-ChildItem $dir -Recurse -ErrorAction SilentlyContinue | Select-Object -First 5).FullName -join ', ')"
   Verificar (Test-Path "$datos\data\production.sqlite3") 'la desinstalación borró los datos'
+
+  Write-Host '== 7. Instalador del cliente: carga sus datos en una PC nueva'
+  Move-Item "$datos\data\production.sqlite3" "$env:RUNNER_TEMP\cliente.sqlite3"
+  Remove-Item $datos -Recurse -Force
+  $makensis = "$env:LOCALAPPDATA\tauri\NSIS\makensis.exe"
+  & $makensis -V2 -INPUTCHARSET UTF8 "-DSETUP=$PWD\MulticarnesSetup.exe" "-DBASE=$env:RUNNER_TEMP\cliente.sqlite3" "-DSALIDA=$env:RUNNER_TEMP\cliente.exe" script\desktop\instalador_cliente.nsi
+  Verificar ($LASTEXITCODE -eq 0) 'no se pudo armar el instalador del cliente'
+  Start-Process "$env:RUNNER_TEMP\cliente.exe"   # sin /S, como lo abre el cliente
+  Esperar 'main /users/sign_in' 240; Start-Sleep 2; [void](Foto 'cliente')
+  Verificar (Test-Path "$([Environment]::GetFolderPath('Desktop'))\Multicarnes.lnk") 'falta el acceso directo en el escritorio'
+  Stop-Process -Name multicarnes -Force; SinProcesos 'el cierre forzado'
+  $eventos = Rails 'puts Event.count; Event.last.destroy!'
+  Verificar ("$eventos".Trim() -eq '4') "se esperaban las 4 marcaciones del cliente y hay $eventos"
+
+  Write-Host '== 8. Abrirlo otra vez no pisa los datos'
+  $p = Start-Process "$env:RUNNER_TEMP\cliente.exe" -ArgumentList '/S' -Wait -PassThru
+  Verificar ($p.ExitCode -eq 0) "el instalador del cliente terminó con código $($p.ExitCode)"
+  $eventos = Rails 'puts Event.count'
+  Verificar ("$eventos".Trim() -eq '3') "el instalador pisó los datos: se esperaban 3 marcaciones y hay $eventos"
   Write-Host 'TODO OK'
 } catch {
   Write-Host "FALLÓ: $_"
