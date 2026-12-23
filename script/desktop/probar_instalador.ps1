@@ -125,9 +125,7 @@ Ana,'1234567,'0,2026-06-02,17:00:00,OUT,1,5,75,,,4
   Write-Host '== 7. Instalador del cliente: carga sus datos en una PC nueva'
   Move-Item "$datos\data\production.sqlite3" "$env:RUNNER_TEMP\cliente.sqlite3"
   Remove-Item $datos -Recurse -Force
-  $makensis = "$env:LOCALAPPDATA\tauri\NSIS\makensis.exe"
-  & $makensis -V2 -INPUTCHARSET UTF8 "-DSETUP=$PWD\MulticarnesSetup.exe" "-DBASE=$env:RUNNER_TEMP\cliente.sqlite3" "-DSALIDA=$env:RUNNER_TEMP\cliente.exe" script\desktop\instalador_cliente.nsi
-  Verificar ($LASTEXITCODE -eq 0) 'no se pudo armar el instalador del cliente'
+  & "$PSScriptRoot\compilar_instalador_cliente.ps1" "$env:RUNNER_TEMP\cliente.sqlite3" "$env:RUNNER_TEMP\cliente.exe"
   Start-Process "$env:RUNNER_TEMP\cliente.exe"   # sin /S, como lo abre el cliente
   Esperar 'main /users/sign_in' 240; Start-Sleep 2; [void](Foto 'cliente')
   Verificar (Test-Path "$([Environment]::GetFolderPath('Desktop'))\Multicarnes.lnk") 'falta el acceso directo en el escritorio'

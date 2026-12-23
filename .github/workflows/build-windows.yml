@@ -193,8 +193,7 @@ jobs:
           $dir = "$env:RUNNER_TEMP\datos-cliente"
           gh release download $env:RELEASE --pattern production.sqlite3 --dir $dir
           if ($LASTEXITCODE -ne 0) { throw "could not download the data from $env:RELEASE" }
-          & "$env:LOCALAPPDATA\tauri\NSIS\makensis.exe" -V2 -INPUTCHARSET UTF8 "-DSETUP=$PWD\MulticarnesSetup.exe" "-DBASE=$dir\production.sqlite3" "-DSALIDA=$PWD\MulticarnesSetup-cliente.exe" script\desktop\instalador_cliente.nsi
-          if ($LASTEXITCODE -ne 0) { throw "makensis failed ($LASTEXITCODE)" }
+          script\desktop\compilar_instalador_cliente.ps1 "$dir\production.sqlite3" "$PWD\MulticarnesSetup-cliente.exe"
           gh release upload $env:RELEASE MulticarnesSetup-cliente.exe --clobber
           if ($LASTEXITCODE -ne 0) { throw "could not upload the client installer" }
           gh release delete-asset $env:RELEASE production.sqlite3 --yes

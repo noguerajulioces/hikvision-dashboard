@@ -1,8 +1,7 @@
 ; Instalador para el cliente: el programa y sus datos en un solo .exe, sin preguntas.
-; Lo compila el workflow build-windows.yml con -DSETUP, -DBASE y -DSALIDA.
+; Lo compila compilar_instalador_cliente.ps1, que define SETUP, BASE y SALIDA.
 Unicode true
 !include LogicLib.nsh
-!include FileFunc.nsh
 LoadLanguageFile "${NSISDIR}/Contrib/Language files/Spanish.nlf"
 
 !define DATOS "$LOCALAPPDATA\MulticarnesDatos\data"
